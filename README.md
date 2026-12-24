@@ -1,16 +1,18 @@
-# BreakMyUI Pro 2.0
+# BreakMyUI Pro 3.0
 
-[Download the skill ZIP](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/releases/download/v2.0.0/break-my-ui-pro-2.0.zip) · [Agent instructions](skills/break-my-ui-pro/SKILL.md) · [Releases](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/releases)
+[Download the skill ZIP](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/releases/download/v3.0.0/break-my-ui-pro-3.0.zip) · [Agent instructions](skills/break-my-ui-pro/SKILL.md) · [Releases](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/releases)
 
-Isolate a CSS overflow, keep the bug reproducible in a small HTML file, and check whether a proposed fix also works on the original page.
+Find combinations of width, text length, type scale and content that break a web component. Compare five CSS candidates, then replay the failures after the app changes.
 
-![The same long name tested with the original style, a wrapping probe and a candidate fix](docs/repro.png)
+![Failure DNA showing a combined layout failure and seven passing controls](docs/discovery.png)
 
-The demo checkout overflowed by 523 pixels on a 320 px viewport. The first wrapping rule left that overflow unchanged. The candidate cleared it. Repro Engine keeps the smaller example only when the measured responses match across the selected widths.
+On the included checkout fixture, a 14-character title clipped by 64 px at 320 px and 200% text scale. All seven simpler combinations passed. With seed 41, the search produced 48 trials. Additional controls brought the comparison to 57 cases, with nine failures. These numbers depend on the browser, fonts and fixture.
+
+[Download 2.0 with Repro Engine](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/releases/download/v2.0.0/break-my-ui-pro-2.0.zip) · [Compare 2.0 and 3.0](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro/compare/v2.0.0...v3.0.0)
 
 ## Install the skill
 
-Download `break-my-ui-pro-2.0.zip` from the release and extract it into a folder called `break-my-ui-pro` in your agent's skills directory. The folder should contain `SKILL.md` and `scripts/`. Install one version at a time because both use the same skill name. The included [checksum](SHA256SUMS.txt) applies to the skill ZIP.
+Download `break-my-ui-pro-3.0.zip` from the release and extract it into a folder called `break-my-ui-pro` in your agent's skills directory. The folder should contain `SKILL.md` and `scripts/`. Install one version at a time because both use the same skill name. The included [checksum](SHA256SUMS.txt) applies to the skill ZIP.
 
 ## Run the demo from a checkout
 
@@ -19,19 +21,36 @@ Use Node.js 20 or newer. From a trusted clone of the matching tag, install Playw
 ```sh
 npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
 npx playwright install chromium --only-shell
-node skills/break-my-ui-pro/scripts/audit.mjs --demo --out demo-audit
-node skills/break-my-ui-pro/scripts/report.mjs demo-audit
-node skills/break-my-ui-pro/scripts/repro.mjs --demo --audit demo-audit --case 320-name --out demo-case
-node skills/break-my-ui-pro/scripts/evidence.mjs demo-case --pdf
+node skills/break-my-ui-pro/scripts/explore.mjs --demo --out demo-bag
+node skills/break-my-ui-pro/scripts/impact.mjs --demo --run demo-bag
+node skills/break-my-ui-pro/scripts/profile.mjs demo-bag --pdf
 ```
 
 Use fresh result directories for each run. If your agent copies scripts into a temporary directory, point `NODE_PATH` to the absolute path of the trusted `node_modules` folder.
 
-Open `demo-case/index.html` for the comparison or `demo-audit/index.html` for the full 50-case matrix. The evidence folder includes a PDF and a Markdown issue draft.
+Open `demo-bag/profile.html`. Under **Fix impact**, compare unresolved failures, new flags and movement in nearby elements. Candidate CSS runs in disposable browser pages. Review it before editing the application.
+
+![CSS candidates ranked by observed effects on the sample checkout](docs/comparison.png)
+
+### Replay failures and test a search interaction
+
+```sh
+node skills/break-my-ui-pro/scripts/explore.mjs --demo --fixed --history demo-bag --out demo-retest
+node skills/break-my-ui-pro/scripts/profile.mjs demo-retest
+node skills/break-my-ui-pro/scripts/journey.mjs --demo --out demo-search
+```
+
+Use the **Memory** tab of `demo-retest/profile.html` to see which failures cleared. Open `demo-search/journey.md` for the search fixture, including slow responses, request loss, blocked images and incomplete JSON. Only run interaction checks against an authorized, disposable, read-only search flow.
+
+The original audit and Repro Engine remain available. See [SKILL.md](skills/break-my-ui-pro/SKILL.md) for the verified reduction workflow. Width refinement can miss narrow failure bands. The text probes use a single visible text leaf and the selected font. Review screenshots and test the real app on relevant devices.
+
+### Optional Rust planner
+
+The default JavaScript path needs no compiler. To build the optional planner and ranker from reviewed source, run `rustc --edition 2021 -O skills/break-my-ui-pro/scripts/engine.rs -o bm-engine`. Use an .exe suffix on Windows. Supply the absolute executable path with `--engine` on both explore and impact. Browser work runs in Playwright.
 
 ## Verify the installation
 
-Run `node check.cjs` for the local audit and reproduction checks. Tests use temporary directories and a local HTTP server.
+Run `node check.cjs` for the local audit and reproduction checks. Run `node verify-3.cjs` for the new search and regression checks. Tests use temporary directories and a local HTTP server.
 
 ## Scope and privacy
 

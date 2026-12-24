@@ -5,7 +5,7 @@ import {readFileSync,lstatSync,mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const usage='node repro.mjs (--demo | LOOPBACK_URL --selector CSS) --out NEW_DIR [--audit DIR --case 320-name] [--stress none|name|label|price] [--widths 320,390,768,1024,1440] [--wait 350] [--budget 240] [--channel chrome|msedge] [--fail]'
+const usage='node repro.mjs (--demo | --sample IMPACT_DIR | LOOPBACK_URL --selector CSS) --out NEW_DIR [--audit DIR --case 320-name] [--stress none|name|label|price] [--widths 320,390,768,1024,1440] [--wait 350] [--budget 240] [--channel chrome|msedge] [--fail]'
 const check=(test,msg)=>{if(!test)throw Error(msg)}
 // Live captures and isolated reductions use the same measurement code.
 function study(o){
@@ -98,7 +98,7 @@ function study(o){
   const frames=widths.map(w=>{
     const f=document.createElement('iframe')
     f.setAttribute('sandbox','allow-same-origin')
-    f.style.cssText='position:absolute;left:-6000px;top:0;border:0;width:'+w+'px;height:'+(w<600?780:900)+'px'
+    f.style.cssText='position:absolute;left:-6000px;top:0;border:0;width:'+w+'px;height:'+(o.sample?860:w<600?780:900)+'px'
     document.body.append(f)
     return f
   })
@@ -151,8 +151,21 @@ function study(o){
 
 async function main(){
   const str={type:'string'},bool={type:'boolean'}
-  const {positionals:args,values:v}=parseArgs({allowPositionals:true,options:{demo:bool,audit:str,case:str,help:bool,selector:str,out:str,stress:str,widths:str,wait:str,budget:str,channel:str,fail:bool}})
+  const {positionals:args,values:v}=parseArgs({allowPositionals:true,options:{demo:bool,sample:str,audit:str,case:str,help:bool,selector:str,out:str,stress:str,widths:str,wait:str,budget:str,channel:str,fail:bool}})
   if(v.help)return console.log(usage)
+  let sample,html
+  if(v.sample){
+    check(!v.audit&&!v.case&&!v.selector&&!v.stress&&!v.demo&&!v.widths,'Use --sample with --out and no other target.')
+    const read=name=>{
+      const f=join(v.sample,name),st=lstatSync(f)
+      check(st.isFile()&&st.nlink===1&&st.size<8000000,'Invalid sample file.')
+      return readFileSync(f,'utf8')
+    }
+    sample=JSON.parse(read('sample.json'))
+    html=read('sample.html')
+    check(createHash('sha256').update(html).digest('hex')===sample.sha&&typeof sample.css==='string'&&sample.css.length<=500&&!/[<>@]|url\s*\(/i.test(sample.css),'Invalid or changed sample.')
+    v.demo=true;v.selector=sample.selector;v.stress='none';v.widths=String(sample.width)
+  }
   let source
   if(v.audit||v.case){
     check(v.audit&&v.case&&!v.selector&&!v.stress,'Use --audit DIR with --case ID or supply selector and stress directly.')
@@ -180,7 +193,7 @@ async function main(){
   check(widths.length<=8&&widths.every(w=>Number.isInteger(w)&&w>=280&&w<=2400),'Use 1–8 widths from 280 to 2400.')
   check(Number.isInteger(wait)&&wait>=0&&wait<=10000&&Number.isInteger(budget)&&budget>=1&&budget<=800,'Check --wait (0–10000) and --budget (1–800).')
   check(!v.channel||['chrome','msedge'].includes(v.channel),usage)
-  const demo=v.demo?new Map([
+  const demo=sample?new Map([['/',{body:html,contentType:'text/html; charset=utf-8'}]]):v.demo?new Map([
     ['/',{contentType:'text/html; charset=utf-8',body:"<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Parcel Supply · Order summary</title>\n<style>\n*{box-sizing:border-box}html{color-scheme:light dark;--paper:#fff;--ink:#193830;--muted:#62716d;--line:#e0e5df;--wash:#eef1eb}\nbody{margin:0;background:var(--wash);color:var(--ink);font-family:Arial,sans-serif;font-size:15px}\nmain{width:min(100% - 32px,390px);margin:32px auto}\nheader,section,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}\nheader{margin-bottom:24px}header strong{letter-spacing:-.8px;font-size:21px}header span,.note,small{font-size:12px;color:var(--muted)}\narticle{background:var(--paper);padding:22px;border-radius:20px;box-shadow:0 8px 30px #19383008}\nh1{font-size:24px;letter-spacing:-.8px;margin:0 0 24px}\nsection{justify-content:start;margin-bottom:20px}section div{display:grid;gap:6px}\nimg{border-radius:12px;flex:none}small{line-height:1.35}\n.line,footer{border-top:1px solid var(--line);padding:16px 0}\n.line span{color:var(--muted);font-size:13px}\n.line b{white-space:nowrap}\nfooter{font-size:18px}footer strong{white-space:nowrap}\nbutton{background:#c1ef7c;color:#1b381a;border:0;border-radius:12px;padding:0 20px;font:inherit;font-weight:700;height:47px;width:100%;white-space:nowrap;overflow:hidden}\n.note{text-align:center;line-height:1.5;margin-top:18px}\n@media(prefers-color-scheme:dark){html{--paper:#203b34;--ink:#eff8ef;--muted:#b4c7c1;--line:#385850;--wash:#112621}}\n</style>\n</head>\n<body>\n<main>\n<header><strong>◒ Parcel</strong><span>Checkout &nbsp; / &nbsp; 02</span></header>\n<article>\n<h1>Order summary</h1>\n<section data-bmui=\"items\">\n<img width=\"70\" height=\"74\" src=\"tote.svg\" alt=\"Green canvas tote\">\n<div><strong>Everyday tote</strong><small>Moss green · 1 item</small></div>\n</section>\n<div class=\"line\"><span>Ship to</span><b data-bmui=\"name\">Maya Putri</b></div>\n<div class=\"line\"><span>Delivery</span><b>Standard</b></div>\n<footer><b>Total</b><strong data-bmui=\"price\">Rp249.000</strong></footer>\n<button type=\"button\">Confirm order</button>\n</article>\n<p class=\"note\">Sample checkout · No payment will be taken</p>\n</main>\n</body>\n</html>\n"}],
     ['/tote.svg',{contentType:'image/svg+xml',body:"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"70\" height=\"74\" viewBox=\"0 0 70 74\">\n  <rect width=\"70\" height=\"74\" fill=\"#f0e4c9\"/>\n  <path d=\"M23 32V22a12 12 0 0 1 24 0v10\" stroke=\"#526443\" fill=\"none\" stroke-width=\"4\"/>\n  <path d=\"M15 26h40l4 36H11Z\" fill=\"#64784a\"/>\n  <path d=\"M35 40a6 6 0 1 0 6 6h-6Z\" fill=\"#e6f19c\"/>\n</svg>\n"}]
   ]):null
@@ -191,7 +204,7 @@ async function main(){
   const browser=await chromium.launch({channel:v.channel})
   const patch=body=>(/^(html\b|:root)/.test(selector)?'':':root ')+selector+' { '+body+' }'
   const weak=patch('overflow-wrap: anywhere;')
-  const fix=patch('white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%;'+(stress==='label'?' height: auto; min-height: 3em; padding-block: 0.5em;':''))
+  const fix=sample?.css??patch('white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%;'+(stress==='label'?' height: auto; min-height: 3em; padding-block: 0.5em;':''))
   const patches=['','',weak,fix,fix],expected=[]
   const report={version:2,browser:browser.version(),widths,stress,selector,weak,fix,expected,blocked:0,errors:0}
   function finish(state,reason,extra={}){
@@ -204,8 +217,9 @@ async function main(){
   const bad=r=>!r.visible||r.page>2||r.clip>2||r.outside>2
   try{
     let snapshot
+    if(sample)report.source='Isolated stress case';
     for(const width of widths){
-      const context=await browser.newContext({viewport:{width,height:width<600?780:900},reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:false})
+      const context=await browser.newContext({javaScriptEnabled:!sample,viewport:{width,height:sample?860:width<600?780:900},reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:false})
       try{
         await context.routeWebSocket('**/*',ws=>{report.blocked++;return ws.close()})
         await context.route('**/*',async route=>{
@@ -258,13 +272,13 @@ async function main(){
     if(!expected.some(row=>bad(row[1])))return finish('clear','No measured overflow or clipping for this target and these widths.')
     const page=await browser.newPage({javaScriptEnabled:false,reducedMotion:'reduce'})
     await page.route('**/*',r=>r.abort())
-    const result=await page.evaluate(study,{selector,stress,patches,widths,snapshot,expected,budget})
+    const result=await page.evaluate(study,{selector,stress,patches,widths,sample:!!sample,snapshot,expected,budget})
     if(result.reason)return finish('unverified',result.reason)
     const {exports,...stats}=result
     const offline=await browser.newPage({javaScriptEnabled:false,reducedMotion:'reduce'})
     await offline.route('**/*',r=>r.abort())
     for(const [i,width] of widths.entries()){
-      await offline.setViewportSize({width,height:width<600?780:900})
+      await offline.setViewportSize({width,height:sample?860:width<600?780:900})
       for(const [j,html] of exports.entries()){
         await offline.setContent(html)
         const actual=await offline.evaluate(study,{action:'verify',selector})
