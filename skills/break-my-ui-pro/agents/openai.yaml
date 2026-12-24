@@ -1,0 +1,4 @@
+interface:
+  display_name: "BreakMyUI Pro 2.0"
+  short_description: "Audit layouts and verify isolated HTML reproductions"
+  default_prompt: "Use $break-my-ui-pro to reproduce an overflow on a trusted local page, compare CSS trials and export a verified example."

@@ -1,0 +1,10 @@
+node_modules/
+.browser-cache/
+.break-my-ui-pro/
+demo-*/
+reports/
+.env*
+*.exe
+*.log
+*.zip
+.DS_Store
