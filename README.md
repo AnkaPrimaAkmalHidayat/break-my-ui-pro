@@ -57,3 +57,13 @@ Run `node check.cjs` for the local audit and reproduction checks. Run `node veri
 Use synthetic data on a trusted loopback preview. A real page can execute application code. Only the classic audit supports explicitly approved remote HTTPS pages. Review screenshots, text and styles before sharing. The offline example preserves measured layout behavior and omits the running application.
 
 See [the original Agent Fieldkit notice](skills/break-my-ui-pro/NOTICE.md) for attribution and the terms covering the reused portions.
+
+## Which skill should I use?
+
+| If you want to… | Start here |
+| --- | --- |
+| Stop retrying failed fixes and decide which test to run next | [AI Debug Memory](https://github.com/AnkaPrimaAkmalHidayat/ai-debug-memory) |
+| Resume a coding session and see which files changed | [Agent Memory](https://github.com/AnkaPrimaAkmalHidayat/agent-memory) |
+| Find and reproduce responsive layout bugs with Playwright | [BreakMyUI Pro](https://github.com/AnkaPrimaAkmalHidayat/break-my-ui-pro) |
+
+Each works independently. To combine them, record a failing BreakMyUI case as a test ID in AI Debug Memory, then save the case ID in an Agent Memory handoff. Another session in the same worktree can reopen the evidence.
